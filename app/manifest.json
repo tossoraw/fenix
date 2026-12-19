@@ -1,0 +1,113 @@
+{
+  "name": "Cobranzas Fénix",
+  "short_name": "Fénix",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cargar flete",
+      "short_name": "Cargar flete",
+      "description": "Abre la carga rápida",
+      "url": "./?goto=carga",
+      "icons": [
+        {
+          "src": "sc-carga.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ruta",
+      "short_name": "Ruta",
+      "description": "Directo al viaje",
+      "url": "./?goto=ruta",
+      "icons": [
+        {
+          "src": "sc-ruta.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Pasadas",
+      "short_name": "Pasadas",
+      "description": "Lo que tenés que pasar a ver",
+      "url": "./?goto=pasadas",
+      "icons": [
+        {
+          "src": "sc-pasadas.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Presupuesto",
+      "short_name": "Presupuesto",
+      "description": "Armar y mandar uno",
+      "url": "./?goto=presupuesto",
+      "icons": [
+        {
+          "src": "sc-presupuesto.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./compartir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "img",
+          "accept": [
+            "image/*",
+            "audio/*",
+            "application/ogg",
+            ".opus",
+            ".ogg",
+            ".oga",
+            ".m4a",
+            ".mp3",
+            ".aac",
+            ".wav"
+          ]
+        }
+      ]
+    }
+  }
+}

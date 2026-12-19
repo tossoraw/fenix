@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- Cobranzas Fénix · arranque (v349, Supabase). Este archivo casi no cambia: la app de verdad viene del servidor
+     de Supabase (se guarda en el celu y se actualiza sola). Si el servidor no responde, usa app.html de esta carpeta. -->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Cobranzas Fénix</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#eef1fb;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+#ldr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 24px;text-align:center}
+#ldr img{width:96px;height:96px;border-radius:22px}
+#ldr .bar{width:120px;height:3px;border-radius:2px;background:#1b1f42;overflow:hidden}
+#ldr .bar i{display:block;width:40%;height:100%;background:#e84400;animation:ldr 1.1s ease-in-out infinite}
+@keyframes ldr{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+#ldr p{margin:0;font-size:0.9rem;color:#a9add6;max-width:30ch;line-height:1.45}
+#ldr button{font:inherit;font-weight:700;font-size:0.95rem;background:#e84400;color:#fff;border:0;border-radius:12px;padding:12px 22px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#ldr .bar i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<div id="ldr"><img src="icon-192.png" alt="Fénix"><div class="bar"><i></i></div><p id="ldr-msg">Abriendo Fénix…</p></div>
+<script>
+(function(){
+  var EXEC = "https://kymseqdvpcvvenhioyxn.supabase.co/functions/v1/fenix";
+  var NET_BUILD = 349;              // versión de app.html que viene en esta carpeta
+  var CACHE = 'fenix-app-html';     // donde queda guardada la app en el celu
+  var ST = 'fenix_app_st';          // arranques sin terminar bien (para volver atrás si una versión nueva falla)
+
+  function msg(t, boton){
+    var p = document.getElementById('ldr-msg'); if (p) p.textContent = t;
+    if (boton && !document.getElementById('ldr-btn')) {
+      var b = document.createElement('button'); b.id = 'ldr-btn'; b.textContent = 'Reintentar';
+      b.onclick = function(){ location.reload(); };
+      document.getElementById('ldr').appendChild(b);
+    }
+  }
+  function st(){ try { var s = JSON.parse(localStorage.getItem(ST) || '{}'); s.tries = s.tries || {}; s.bad = s.bad || []; return s; } catch(e) { return {tries:{}, bad:[]}; } }
+  function stSet(s){ try { localStorage.setItem(ST, JSON.stringify(s)); } catch(e) {} }
+  function buildDe(html){ var m = String(html || '').match(/var APP_BUILD\s*=\s*(\d+)/); return m ? +m[1] : 0; }
+  function sana(html){ return typeof html === 'string' && html.length > 200000 && html.indexOf('</html>') > 0 && buildDe(html) > 0; }
+
+  function leer(clave){
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(CACHE).then(function(c){ return c.match('/__app/' + clave); })
+      .then(function(r){ return r ? r.text() : null; })
+      .then(function(h){ return sana(h) ? {build: buildDe(h), html: h} : null; })
+      .catch(function(){ return null; });
+  }
+  function escribir(clave, html){
+    if (!window.caches) return Promise.resolve(false);
+    return caches.open(CACHE).then(function(c){
+      return c.put('/__app/' + clave, new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8'}}));
+    }).then(function(){ return true; }).catch(function(){ return false; });
+  }
+  // Guarda una versión nueva: la que estaba pasa a ser la "anterior" (por si la nueva falla)
+  function guardar(html){
+    if (!sana(html)) return Promise.resolve(false);
+    return leer('cur').then(function(viejo){
+      return (viejo && viejo.build !== buildDe(html) ? escribir('prev', viejo.html) : Promise.resolve(true))
+        .then(function(){ return escribir('cur', html); });
+    });
+  }
+  function bajar(url, ms){
+    return new Promise(function(ok){
+      var listo = false, t = setTimeout(function(){ if (!listo) { listo = true; ok(null); } }, ms || 30000);
+      fetch(url, {cache: 'no-store'}).then(function(r){ return r.ok ? r.text() : null; })
+        .then(function(h){ if (!listo) { listo = true; clearTimeout(t); ok(sana(h) ? h : null); } })
+        .catch(function(){ if (!listo) { listo = true; clearTimeout(t); ok(null); } });
+    });
+  }
+  function bajarRed(){ return bajar('app.html?b=' + NET_BUILD, 30000); }
+  function bajarServidor(){ return bajar(EXEC + '?app=1&t=' + Date.now(), 40000); }
+
+  function pintar(v, origen){
+    var s = st(); s.tries[v.build] = (s.tries[v.build] || 0) + 1; stSet(s);
+    window.__FENIX_LDR = {build: v.build, origen: origen, net: NET_BUILD, exec: EXEC, bad: s.bad.slice(),
+      guardar: guardar, leer: leer,
+      ok: function(b){ var x = st(); x.ok = b; x.tries = {}; stSet(x); }};
+    document.open(); document.write(v.html); document.close();
+  }
+
+  function arrancar(){
+    var q = new URLSearchParams(location.search), s = st();
+    var forzarRed = q.get('app') === 'red';               // escape: ?app=red usa la copia de esta carpeta
+    Promise.all([leer('cur'), leer('prev')]).then(function(r){
+      var cur = r[0], prev = r[1];
+      if (forzarRed) cur = null;
+      // una versión que arrancó 3 veces sin terminar bien se descarta y se vuelve a la anterior
+      if (cur && s.ok !== cur.build && (s.tries[cur.build] || 0) >= 3) {
+        if (s.bad.indexOf(cur.build) < 0) s.bad.push(cur.build);
+        s.tries = {}; stSet(s);
+        cur = (prev && s.bad.indexOf(prev.build) < 0) ? prev : null;
+        if (cur) escribir('cur', cur.html);
+      }
+      // hay una copia más nueva en esta carpeta que la guardada (o no hay nada guardado)
+      if (!cur || cur.build < NET_BUILD) {
+        msg(cur ? 'Actualizando Fénix…' : 'Preparando Fénix por primera vez…');
+        return bajarRed().then(function(h){
+          if (h && s.bad.indexOf(buildDe(h)) < 0) return guardar(h).then(function(){ pintar({build: buildDe(h), html: h}, 'red'); });
+          if (cur) return pintar(cur, 'celu');
+          return bajarServidor().then(function(h2){
+            if (h2) return guardar(h2).then(function(){ pintar({build: buildDe(h2), html: h2}, 'servidor'); });
+            msg('No pude abrir Fénix. Revisá la señal y probá de nuevo.', true);
+          });
+        });
+      }
+      pintar(cur, 'celu');
+    }).catch(function(){
+      bajarRed().then(function(h){ if (h) pintar({build: buildDe(h), html: h}, 'red'); else msg('No pude abrir Fénix. Revisá la señal y probá de nuevo.', true); });
+    });
+  }
+  arrancar();
+})();
+</script>
+</body>
+</html>
