@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Fénix · Conectar Google</title>
+<style>
+:root{--naranja:#e84400;--fondo:#000;--fondo2:#12142b;--borde:#2a2d55;--texto:#eef1fb;--texto2:#a9add6;--verde:#30d158;--rojo:#ff453a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.3rem;margin:8px 0 4px}
+p{color:var(--texto2);margin:0 0 16px;font-size:.95rem}
+.card{background:var(--fondo2);border:1px solid var(--borde);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--texto2);margin:10px 0 4px}
+input{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--borde);background:#0a0b1c;color:var(--texto)}
+input:focus{outline:2px solid var(--naranja);outline-offset:1px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;width:100%;margin-top:14px}
+.pri{background:var(--naranja);color:#fff}
+.sec{background:none;border:1px solid var(--borde);color:var(--texto)}
+.estado{font-weight:700}
+.ok{color:var(--verde)} .mal{color:var(--rojo)}
+#msg{min-height:1.5em;font-size:.9rem;margin-top:10px}
+a{color:#ffb38a}
+</style>
+</head>
+<body>
+<main>
+  <h1>Conectar Google</h1>
+  <p>Para que Fénix pueda crear y buscar <b>contactos</b> y poner las <b>pasadas en tu calendario</b>. Se hace una sola vez.</p>
+
+  <div class="card">
+    <div>Estado: <span id="estado" class="estado">revisando…</span></div>
+  </div>
+
+  <div class="card" id="paso1">
+    <div class="estado">1 · Datos del cliente de Google</div>
+    <p style="margin:6px 0 0">Copialos de Google Cloud (Credenciales → "Fénix Supabase") y pegalos acá. Quedan guardados solo en el servidor de Fénix.</p>
+    <label for="cid">ID de cliente</label>
+    <input id="cid" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com">
+    <label for="csec">Secreto del cliente</label>
+    <input id="csec" type="password" autocomplete="off" spellcheck="false">
+    <button class="pri" id="guardar">Guardar datos</button>
+  </div>
+
+  <div class="card">
+    <div class="estado">2 · Dar el permiso</div>
+    <p style="margin:6px 0 0">Te lleva a Google: elegí tu cuenta y aceptá. Si dice "Google no verificó esta app", tocá "Configuración avanzada" → "Ir a Fénix".</p>
+    <button class="pri" id="conectar">Conectar con Google</button>
+    <button class="sec" id="desconectar" hidden>Desconectar</button>
+  </div>
+  <div id="msg"></div>
+  <p><a href="./">← Volver a Fénix</a></p>
+</main>
+<script>
+(function(){
+  var EXEC = 'https://kymseqdvpcvvenhioyxn.supabase.co/functions/v1/fenix';
+  var dev = ''; try { dev = localStorage.getItem('fenix_dev') || ''; } catch (e) {}
+  var $ = function(id){ return document.getElementById(id); };
+  function msg(t, mal){ var m = $('msg'); m.textContent = t; m.className = mal ? 'mal' : ''; }
+  function pedir(accion, payload){
+    return fetch(EXEC, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({accion:accion, payload:payload||{}, pin:'', dev:dev})})
+      .then(function(r){ return r.json(); });
+  }
+  function pintar(e){
+    var s = $('estado');
+    if (!e || e.needPin) { s.textContent = 'Primero entrá a Fénix con tu código en este celu o compu'; s.className = 'estado mal'; return; }
+    if (e.conectado) { s.textContent = 'Conectado' + (e.cuenta ? ' (' + e.cuenta + ')' : ''); s.className = 'estado ok'; }
+    else if (e.cliente) { s.textContent = 'Datos cargados, falta dar el permiso (paso 2)'; s.className = 'estado'; }
+    else { s.textContent = 'Sin conectar'; s.className = 'estado'; }
+    $('desconectar').hidden = !e.conectado;
+  }
+  function revisar(){ pedir('googleEstado').then(pintar).catch(function(){ msg('Sin conexión con el servidor', true); }); }
+  if (!dev) { pintar(null); } else revisar();
+  $('guardar').onclick = function(){
+    var id = $('cid').value.trim(), sec = $('csec').value.trim();
+    if (!id || !sec) { msg('Pegá el ID y el secreto antes de guardar', true); return; }
+    msg('Guardando…');
+    pedir('googleConfig', {clientId:id, clientSecret:sec}).then(function(e){
+      if (e && e.ok) { $('csec').value = ''; msg('Datos guardados ✓'); pintar(e); } else msg((e && e.error) || 'No se pudo guardar', true);
+    }).catch(function(){ msg('Sin conexión con el servidor', true); });
+  };
+  $('conectar').onclick = function(){
+    msg('Abriendo Google…');
+    pedir('googleLink').then(function(e){
+      if (e && e.ok && e.url) location.href = e.url; else msg((e && e.error) || 'No se pudo armar el link', true);
+    }).catch(function(){ msg('Sin conexión con el servidor', true); });
+  };
+  $('desconectar').onclick = function(){
+    pedir('googleConfig', {desconectar:true}).then(function(e){ msg('Desconectado'); pintar(e); });
+  };
+})();
+</script>
+</body>
+</html>
